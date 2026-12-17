@@ -1,0 +1,20 @@
+services:
+  llama-server:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+    command: >
+      -m /models/${MODEL_FILE:-gemma-4-E2B-it-Q4_K_M.gguf}
+      --host 0.0.0.0
+      --port 8080
+      -t ${LLM_THREADS:-8}
+      -c ${LLM_CTX:-4096}
+      --reasoning off
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
