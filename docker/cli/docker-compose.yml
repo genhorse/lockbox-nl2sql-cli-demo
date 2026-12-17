@@ -1,0 +1,13 @@
+services:
+  nl2sql-cli:
+    build:
+      context: ../..
+      dockerfile: docker/cli/Dockerfile
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: >
+      --driver sqlite
+      --db /app/hr_demo.db
+      --schema-json /app/schema_hints.json
+      --llm-url ${LLM_URL:-http://host.docker.internal:8080/v1/chat/completions}
+      -q "${QUESTION:-Show each country name, city, department name, manager full name, employee count, and average salary for departments with average salary above 8000}"
