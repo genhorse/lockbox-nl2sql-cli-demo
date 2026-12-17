@@ -1,0 +1,8 @@
+services:
+  sqlite-init:
+    build: .
+    volumes:
+      - ../../:/repo:ro
+      - ../../.tmp-sqlite:/data
+    command: >
+      sh -c "rm -f /data/hr_demo.db && sqlite3 /data/hr_demo.db < /repo/hr_sqlite.sql && echo 'SQLite DB ready at /data/hr_demo.db'"
