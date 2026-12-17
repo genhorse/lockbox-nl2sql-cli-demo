@@ -1,0 +1,74 @@
+{
+  "tables": {
+    "regions": {
+      "description": "Geographic regions grouping countries",
+      "columns": {
+        "region_id": "Primary key region identifier",
+        "region_name": "Region name (e.g. Europe, Americas, Asia)"
+      }
+    },
+    "countries": {
+      "description": "Countries linked to regions",
+      "columns": {
+        "country_id": "Two-letter country code (primary key)",
+        "country_name": "Country name",
+        "region_id": "Foreign key referencing regions.region_id"
+      }
+    },
+    "locations": {
+      "description": "Office and warehouse locations with city and country",
+      "columns": {
+        "location_id": "Primary key location identifier",
+        "street_address": "Street address",
+        "postal_code": "Postal code",
+        "city": "City name",
+        "state_province": "State or province",
+        "country_id": "Foreign key referencing countries.country_id"
+      }
+    },
+    "departments": {
+      "description": "Company departments and their locations",
+      "columns": {
+        "department_id": "Primary key department identifier",
+        "department_name": "Department name",
+        "manager_id": "Department manager employee_id",
+        "location_id": "Foreign key referencing locations.location_id"
+      }
+    },
+    "jobs": {
+      "description": "Job roles and salary bounds",
+      "columns": {
+        "job_id": "Primary key job identifier",
+        "job_title": "Job title",
+        "min_salary": "Minimum salary for role",
+        "max_salary": "Maximum salary for role"
+      }
+    },
+    "employees": {
+      "description": "Employees table with self-referencing manager_id and department_id",
+      "columns": {
+        "employee_id": "Primary key employee identifier",
+        "first_name": "Employee first name",
+        "last_name": "Employee last name",
+        "email": "Unique employee email",
+        "phone_number": "Employee phone number",
+        "hire_date": "Hire date",
+        "job_id": "Foreign key referencing jobs.job_id",
+        "salary": "Monthly salary",
+        "commission_pct": "Commission percentage (nullable)",
+        "manager_id": "Self-referencing manager employee_id in employees table",
+        "department_id": "Foreign key referencing departments.department_id (may be NULL)"
+      }
+    },
+    "job_history": {
+      "description": "Historical job assignments for employees",
+      "columns": {
+        "employee_id": "Employee identifier",
+        "start_date": "Assignment start date",
+        "end_date": "Assignment end date",
+        "job_id": "Historical job identifier",
+        "department_id": "Historical department identifier"
+      }
+    }
+  }
+}

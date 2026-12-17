@@ -15,9 +15,9 @@ import (
     "strings"
     "time"
 
-    _ "[github.com/go-sql-driver/mysql](https://github.com/go-sql-driver/mysql)"
-    _ "[github.com/lib/pq](https://github.com/lib/pq)"
-    _ "[github.com/sijms/go-ora/v2](https://github.com/sijms/go-ora/v2)"
+    _ "github.com/go-sql-driver/mysql"
+    _ "github.com/lib/pq"
+    _ "github.com/sijms/go-ora/v2"
     _ "modernc.org/sqlite"
 )
 
@@ -33,20 +33,20 @@ type SchemaHints struct {
 }
 
 type cliOptions struct {
-    Driver       string
-    Host         string
-    Port         int
-    DBName       string
-    User         string
-    Password     string
-    DSN          string
-    SchemaJSON   string
-    LLMURL       string
-    Model        string
-    Question     string
-    Limit        int
-    PrintPrompt  bool
-    DryRunSQL    bool
+    Driver      string
+    Host        string
+    Port        int
+    DBName      string
+    User        string
+    Password    string
+    DSN         string
+    SchemaJSON  string
+    LLMURL      string
+    Model       string
+    Question    string
+    Limit       int
+    PrintPrompt bool
+    DryRunSQL   bool
 }
 
 type chatMessage struct {
@@ -385,7 +385,7 @@ func applyLimit(query, driver string, maxRows int) string {
     return fmt.Sprintf("%s LIMIT %d", query, maxRows)
 }
 
-func generateSQL(llmURL, model, prompt string) (string, time.Duration, error) {
+func generateSQL(llmURL, model, prompt string) (string, error) {
     reqPayload := chatCompletionRequest{
 	Model: model,
 	Messages: []chatMessage{
@@ -400,35 +400,33 @@ func generateSQL(llmURL, model, prompt string) (string, time.Duration, error) {
 
     body, err := json.Marshal(reqPayload)
     if err != nil {
-	return "", 0, fmt.Errorf("marshal request: %w", err)
+	return "", fmt.Errorf("marshal request: %w", err)
     }
 
     client := &http.Client{Timeout: 180 * time.Second}
-    start := time.Now()
     resp, err := client.Post(llmURL, "application/json", bytes.NewReader(body))
-    elapsed := time.Since(start)
     if err != nil {
-	return "", elapsed, fmt.Errorf("http post to llm: %w", err)
+	return "", fmt.Errorf("http post to llm: %w", err)
     }
     defer resp.Body.Close()
 
     respBytes, err := io.ReadAll(resp.Body)
     if err != nil {
-	return "", elapsed, fmt.Errorf("read llm response: %w", err)
+	return "", fmt.Errorf("read llm response: %w", err)
     }
     if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-	return "", elapsed, fmt.Errorf("llm status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
+	return "", fmt.Errorf("llm status %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
     }
 
     var parsed chatCompletionResponse
     if err := json.Unmarshal(respBytes, &parsed); err != nil {
-	return "", elapsed, fmt.Errorf("decode llm response: %w", err)
+	return "", fmt.Errorf("decode llm response: %w", err)
     }
     if parsed.Error != nil && parsed.Error.Message != "" {
-	return "", elapsed, fmt.Errorf("llm error: %s", parsed.Error.Message)
+	return "", fmt.Errorf("llm error: %s", parsed.Error.Message)
     }
     if len(parsed.Choices) == 0 {
-	return "", elapsed, errors.New("no choices returned from llm")
+	return "", errors.New("no choices returned from llm")
     }
 
     return cleanAndValidateSQL(parsed.Choices[0].Message.Content)
@@ -539,7 +537,9 @@ func main() {
 	fmt.Println("==============")
     }
 
-    sqlQuery, elapsed, err := generateSQL(opts.LLMURL, opts.Model, prompt)
+    start := time.Now()
+    sqlQuery, err := generateSQL(opts.LLMURL, opts.Model, prompt)
+    elapsed := time.Since(start)
     if err != nil {
 	fmt.Fprintf(os.Stderr, "NL-to-SQL error: %v\n", err)
 	os.Exit(1)
