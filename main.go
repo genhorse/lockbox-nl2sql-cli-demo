@@ -77,6 +77,8 @@ var (
     thoughtRegex      = regexp.MustCompile(`(?s)<\|?thought\|?>.*?</?\|?thought\|?>`)
 )
 
+var limitKeywordRegex = regexp.MustCompile(`(?i)\bLIMIT\s+\d+\b`)
+
 func resolveDefaultPort(driver string, port int) int {
     if port > 0 {
 	return port
@@ -382,6 +384,9 @@ func applyLimit(query, driver string, maxRows int) string {
     if strings.Contains(upper, " LIMIT ") || strings.HasSuffix(upper, " LIMIT "+fmt.Sprint(maxRows)) {
 	return query
     }
+    if limitKeywordRegex.MatchString(query) {
+	return query
+    }
     return fmt.Sprintf("%s LIMIT %d", query, maxRows)
 }
 
@@ -403,7 +408,7 @@ func generateSQL(llmURL, model, prompt string) (string, error) {
 	return "", fmt.Errorf("marshal request: %w", err)
     }
 
-    client := &http.Client{Timeout: 180 * time.Second}
+    client := &http.Client{Timeout: 420 * time.Second}
     resp, err := client.Post(llmURL, "application/json", bytes.NewReader(body))
     if err != nil {
 	return "", fmt.Errorf("http post to llm: %w", err)
@@ -487,7 +492,7 @@ func main() {
     flag.StringVar(&opts.Password, "password", "", "Database password")
     flag.StringVar(&opts.DSN, "dsn", "", "Optional full connection DSN override")
     flag.StringVar(&opts.SchemaJSON, "schema-json", "", "Optional JSON file with table and field descriptions")
-    flag.StringVar(&opts.LLMURL, "llm-url", "[http://127.0.0.1:8080/v1/chat/completions](http://127.0.0.1:8080/v1/chat/completions)", "Local llama-server chat completions URL")
+    flag.StringVar(&opts.LLMURL, "llm-url", "http://127.0.0.1:8080/v1/chat/completions", "Local llama-server chat completions URL")
     flag.StringVar(&opts.Model, "model", "gemma-4-12b-it", "Model name on llama-server")
     flag.StringVar(&opts.Question, "q", "", "Natural language question")
     flag.IntVar(&opts.Limit, "limit", 50, "Row limit (0 to disable)")
