@@ -154,3 +154,7 @@ Rows: 4
 ## License
 
 MIT
+
+## Credits & Third-Party Schemas
+
+- The Oracle HR sample schema scripts (`hr_create.sql`, `hr_populate.sql`, `hr_code.sql`, `hr_install.sql`) are Copyright (c) 2023 Oracle and redistributed under the MIT License (original notices preserved in the `.sql` files).
