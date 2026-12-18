@@ -1,4 +1,4 @@
-FROM golang:1.23-alpine AS builder
+FROM golang:1.26-alpine AS builder
 
 RUN apk add --no-cache sqlite
 
@@ -16,6 +16,6 @@ WORKDIR /app
 
 COPY --from=builder /out/nl2sql-demo /usr/local/bin/nl2sql-demo
 COPY --from=builder /out/hr_demo.db /app/hr_demo.db
+COPY docker/cli/entrypoint.sh /app/entrypoint.sh
 COPY schema_hints.json /app/schema_hints.json
-
-ENTRYPOINT ["nl2sql-demo"]
+RUN chmod +x /app/entrypoint.sh

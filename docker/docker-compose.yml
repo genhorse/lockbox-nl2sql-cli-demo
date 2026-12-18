@@ -1,0 +1,143 @@
+services:
+  llama-server:
+    profiles: ["llm", "sqlite", "postgres", "mysql", "oracle"]
+    build:
+      context: ./llama-server
+      dockerfile: Dockerfile
+      args:
+        LLAMA_TAG: ${LLAMA_TAG:-b12359}
+        LLAMA_ASSET: ${LLAMA_ASSET:-llama-${LLAMA_TAG:-b12359}-bin-ubuntu-x64.tar.gz}
+    network_mode: host
+    volumes:
+      - "${MODELS_DIR:-./models}:/models:ro"
+    command: >
+      -m /models/${MODEL_FILE:-gemma-4-E2B-it-Q4_K_M.gguf}
+      --host 127.0.0.1
+      --port 8080
+      -t ${LLM_THREADS:-8}
+      -c ${LLM_CTX:-4096}
+      --reasoning off
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8080/health || curl -sf http://127.0.0.1:8080/v1/models >/dev/null"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 15s
+
+  sqlite-init:
+    profiles: ["sqlite"]
+    build:
+      context: ./sqlite
+      dockerfile: Dockerfile
+    depends_on:
+      llama-server:
+        condition: service_healthy
+    volumes:
+      - ..:/repo:ro
+      - ../.tmp-sqlite:/data
+    command: >
+      sh -c "rm -f /data/hr_demo.db && sqlite3 /data/hr_demo.db < /repo/hr_sqlite.sql && echo 'SQLite DB ready at /data/hr_demo.db'"
+
+  postgres:
+    profiles: ["postgres"]
+    image: postgres:16-alpine
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hr_demo}
+      POSTGRES_USER: ${POSTGRES_USER:-hr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+    volumes:
+      - ./postgres/init_hr.sql:/docker-entrypoint-initdb.d/init_hr.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hr} -d ${POSTGRES_DB:-hr_demo}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mysql:
+    profiles: ["mysql"]
+    image: mysql:8.4
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-hr_demo}
+      MYSQL_USER: ${MYSQL_USER:-hr}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root_change_me}
+    volumes:
+      - ./mysql/init_hr.sql:/docker-entrypoint-initdb.d/init_hr.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "${MYSQL_USER:-hr}", "-p${MYSQL_PASSWORD:-change_me}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  oracle:
+    profiles: ["oracle"]
+    image: gvenzl/oracle-free:latest
+    ports:
+      - "${ORACLE_PORT:-1521}:1521"
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_PASSWORD:-change_me}
+      APP_USER: ${ORACLE_APP_USER:-hr}
+      APP_USER_PASSWORD: ${ORACLE_APP_USER_PASSWORD:-change_me}
+      ORACLE_SERVICE: ${ORACLE_SERVICE:-FREEPDB1}
+      ORACLE_APP_USER: ${ORACLE_APP_USER:-hr}
+      ORACLE_APP_USER_PASSWORD: ${ORACLE_APP_USER_PASSWORD:-change_me}
+    volumes:
+      - ./oracle:/opt/oracle-hr:ro
+      - ./oracle/init_hr.sh:/container-entrypoint-initdb.d/startup/01_init_hr.sh:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 5s
+      start_interval: 5s
+
+  nl2sql-cli:
+    profiles: ["sqlite", "postgres", "mysql", "oracle"]
+    build:
+      context: ..
+      dockerfile: docker/cli/Dockerfile
+    network_mode: host
+    volumes:
+      - ../.tmp-sqlite:/data:ro
+    depends_on:
+      llama-server:
+        condition: service_healthy
+      sqlite-init:
+        condition: service_completed_successfully
+        required: false
+      postgres:
+        condition: service_healthy
+        required: false
+      mysql:
+        condition: service_healthy
+        required: false
+      oracle:
+        condition: service_healthy
+        required: false
+    environment:
+      DB_DRIVER: ${DB_DRIVER:-sqlite}
+      LLM_URL: ${LLM_URL:-http://127.0.0.1:8080/v1/chat/completions}
+      LLM_MODEL: ${LLM_MODEL:-gemma-4-12b-it}
+      QUESTION: ${QUESTION:-Show each country name, city, department name, manager full name, employee count, and average salary for departments with average salary above 8000}
+      SQLITE_DB_PATH: ${SQLITE_DB_PATH:-/data/hr_demo.db}
+      POSTGRES_HOST: ${POSTGRES_HOST:-127.0.0.1}
+      POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+      POSTGRES_DB: ${POSTGRES_DB:-hr_demo}
+      POSTGRES_USER: ${POSTGRES_USER:-hr}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me}
+      MYSQL_HOST: ${MYSQL_HOST:-127.0.0.1}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-hr_demo}
+      MYSQL_USER: ${MYSQL_USER:-hr}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me}
+      ORACLE_HOST: ${ORACLE_HOST:-127.0.0.1}
+      ORACLE_PORT: ${ORACLE_PORT:-1521}
+      ORACLE_SERVICE: ${ORACLE_SERVICE:-FREEPDB1}
+      ORACLE_APP_USER: ${ORACLE_APP_USER:-hr}
+      ORACLE_APP_USER_PASSWORD: ${ORACLE_APP_USER_PASSWORD:-change_me}
+    entrypoint: ["/app/entrypoint.sh"]

@@ -1,24 +1,27 @@
-FROM alpine:3.20 AS builder
+FROM ubuntu:24.04
 
-RUN apk add --no-cache \
-    build-base \
-    cmake \
-    git \
-    linux-headers
+ARG LLAMA_TAG=b12359
+ARG LLAMA_ASSET=llama-${LLAMA_TAG}-bin-ubuntu-x64.tar.gz
 
-WORKDIR /src
-RUN git clone --depth 1 https://github.com/ggml-org/llama.cpp.git .
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    curl \
+    libgomp1 \
+    libstdc++6 \
+    tar \
+    && rm -rf /var/lib/apt/lists/*
 
-RUN cmake -B build \
-    -DGGML_NATIVE=OFF \
-    -DLLAMA_BUILD_TESTS=OFF \
-    -DLLAMA_BUILD_EXAMPLES=ON \
-    -DGGML_BUILD_EXAMPLES=OFF && \
-    cmake --build build --target llama-server -j"$(nproc)"
+WORKDIR /opt/llama
+RUN curl -fsSL "https://github.com/ggml-org/llama.cpp/releases/download/${LLAMA_TAG}/${LLAMA_ASSET}" -o /tmp/llama-bin.tar.gz && \
+    tar -xzf /tmp/llama-bin.tar.gz -C /opt/llama && \
+    rm -f /tmp/llama-bin.tar.gz && \
+    BIN_PATH="$(find /opt/llama -type f -name "llama-server" | head -n 1)" && \
+    test -n "$BIN_PATH" && \
+    chmod +x "$BIN_PATH" && \
+    ln -sf "$BIN_PATH" /usr/local/bin/llama-server && \
+    LIB_DIRS="$(find /opt/llama -name "*.so*" -exec dirname {} \; | sort -u | tr '\n' ':')" && \
+    printf 'export LD_LIBRARY_PATH="%s${LD_LIBRARY_PATH:-}"\n' "$LIB_DIRS" > /etc/profile.d/llama.sh
 
-FROM alpine:3.20
-RUN apk add --no-cache libstdc++ libgomp
-COPY --from=builder /src/build/bin/llama-server /usr/local/bin/llama-server
-
+ENV LD_LIBRARY_PATH=/opt/llama:/opt/llama/build/bin
 EXPOSE 8080
 ENTRYPOINT ["llama-server"]
