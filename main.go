@@ -568,7 +568,7 @@ func main() {
     }
 
     start := time.Now()
-    sqlQuery, err := generateSQL(opts.LLMURL, opts.Model, prompt)
+    sqlQuery, err := generateSQL(opts.LLMURL, opts.Model, prompt, opts.LLMTimeout)
     elapsed := time.Since(start)
     if err != nil {
 	fmt.Fprintf(os.Stderr, "NL-to-SQL error: %v\n", err)

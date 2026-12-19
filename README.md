@@ -172,7 +172,9 @@ A consolidated Docker Compose stack is available in `docker/` to run `llama-serv
 
 Remove containers, volumes, and locally built project images for the profile you used:
 
+```text
 docker compose --profile sqlite down -v --rmi local
+```
 
 Downloaded `.gguf` files in `docker/models/` are not deleted automatically.
 

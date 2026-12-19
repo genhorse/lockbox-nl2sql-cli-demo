@@ -20,16 +20,16 @@ Model sources and GGUF notes are documented in `models/README.md`.
 Run in the foreground so you see `llama-server`, DB init, and `nl2sql-cli` logs in one console:
 
 - SQLite:
-  DB_DRIVER=sqlite docker compose --profile sqlite up
+  docker compose --profile sqlite up
 
 - PostgreSQL:
-  DB_DRIVER=postgres docker compose --profile postgres up
+  docker compose --profile postgres up
 
 - MySQL:
-  DB_DRIVER=mysql docker compose --profile mysql up
+  docker compose --profile mysql up
 
 - Oracle:
-  DB_DRIVER=oracle docker compose --profile oracle up
+  docker compose --profile oracle up
 
 Note: `Ctrl+C` stops the attached stack. If `nl2sql-cli` falls back to SQLite, check `DB_DRIVER` in `.env` or pass it explicitly on the command line.
 
@@ -46,6 +46,8 @@ On a fresh Oracle volume, `oracle/init_hr.sh` is mounted into the startup hook p
 
 Remove containers, named volumes, and locally built project images for the active profile:
 
+```text
 docker compose --profile sqlite down -v --rmi local
+```
 
 Repeat with the profile you used (`postgres`, `mysql`, `oracle`) if any profile-scoped container remains. Downloaded `.gguf` files in `docker/models/` are not removed automatically.

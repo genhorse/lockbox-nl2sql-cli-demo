@@ -34,7 +34,7 @@ services:
         condition: service_healthy
     volumes:
       - ..:/repo:ro
-      - ../.tmp-sqlite:/data
+      - sqlite_data:/data
     command: >
       sh -c "rm -f /data/hr_demo.db && sqlite3 /data/hr_demo.db < /repo/hr_sqlite.sql && echo 'SQLite DB ready at /data/hr_demo.db'"
 
@@ -103,7 +103,7 @@ services:
       dockerfile: docker/cli/Dockerfile
     network_mode: host
     volumes:
-      - ../.tmp-sqlite:/data:ro
+      - sqlite_data:/data:ro
     depends_on:
       llama-server:
         condition: service_healthy
@@ -142,3 +142,6 @@ services:
       ORACLE_APP_USER: ${ORACLE_APP_USER:-hr}
       ORACLE_APP_USER_PASSWORD: ${ORACLE_APP_USER_PASSWORD:-change_me}
     entrypoint: ["/app/entrypoint.sh"]
+
+volumes:
+  sqlite_data:
