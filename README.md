@@ -150,6 +150,31 @@ United States of America | Seattle | Purchasing | Den Li | 1 | 11000
 
 Rows: 4
 ```
+## Running with Docker Compose
+
+A consolidated Docker Compose stack is available in `docker/` to run `llama-server` (`llama.cpp`), database profiles (`sqlite`, `postgres`, `mysql`, `oracle`), and `nl2sql-cli` without installing Go or database servers locally.
+
+- Model download sources and GGUF notes: `docker/models/README.md`
+- Full Docker runbook (Oracle HR init, hardware notes, profiles): `docker/README.md`
+
+### Quick Start
+
+1. Place a GGUF model into `docker/models/` (for example, `gemma-4-E2B-it-Q4_K_M.gguf` for fast CPU checks or `gemma-4-12B-it-Q4_K_M.gguf` for higher SQL accuracy).
+2. Configure the stack:
+   cd docker
+   cp .env.example .env
+   Set `MODEL_FILE`, `LLM_TIMEOUT_SEC` (default `420`), and `DB_DRIVER` to match the profile you run.
+3. Start the demo in the foreground:
+   DB_DRIVER=sqlite docker compose --profile sqlite up
+   Replace `sqlite` with `postgres`, `mysql`, or `oracle` as needed. Press `Ctrl+C` to stop the attached stack.
+
+### Cleanup (No Disk Leftovers)
+
+Remove containers, volumes, and locally built project images for the profile you used:
+
+docker compose --profile sqlite down -v --rmi local
+
+Downloaded `.gguf` files in `docker/models/` are not deleted automatically.
 
 ## License
 
