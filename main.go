@@ -12,6 +12,7 @@ import (
     "net/url"
     "os"
     "regexp"
+    "strconv"
     "strings"
     "time"
 
@@ -20,6 +21,8 @@ import (
     _ "github.com/sijms/go-ora/v2"
     _ "modernc.org/sqlite"
 )
+
+const defaultLLMTimeout = 420 * time.Second
 
 // TableHint holds optional table and column descriptions loaded from a JSON file.
 type TableHint struct {
@@ -43,6 +46,7 @@ type cliOptions struct {
     SchemaJSON  string
     LLMURL      string
     Model       string
+    LLMTimeout  time.Duration
     Question    string
     Limit       int
     PrintPrompt bool
@@ -78,6 +82,21 @@ var (
 )
 
 var limitKeywordRegex = regexp.MustCompile(`(?i)\bLIMIT\s+\d+\b`)
+
+// Resolve LLM timeout from LLM_TIMEOUT_SEC (seconds or Go duration) with a safe fallback.
+func resolveLLMTimeout() time.Duration {
+    raw := strings.TrimSpace(os.Getenv("LLM_TIMEOUT_SEC"))
+    if raw == "" {
+        return defaultLLMTimeout
+    }
+    if secs, err := strconv.Atoi(raw); err == nil && secs > 0 {
+        return time.Duration(secs) * time.Second
+    }
+    if dur, err := time.ParseDuration(raw); err == nil && dur > 0 {
+        return dur
+    }
+    return defaultLLMTimeout
+}
 
 func resolveDefaultPort(driver string, port int) int {
     if port > 0 {
@@ -390,17 +409,21 @@ func applyLimit(query, driver string, maxRows int) string {
     return fmt.Sprintf("%s LIMIT %d", query, maxRows)
 }
 
-func generateSQL(llmURL, model, prompt string) (string, error) {
+func generateSQL(llmURL, model, prompt string, timeout time.Duration) (string, error) {
+    if timeout <= 0 {
+        timeout = defaultLLMTimeout
+    }
+
     reqPayload := chatCompletionRequest{
-	Model: model,
-	Messages: []chatMessage{
-	    {Role: "user", Content: prompt},
-	},
-	Temperature: 0.0,
-	Stream:      false,
-	ChatTemplateKwargs: map[string]interface{}{
-	    "enable_thinking": false,
-	},
+        Model: model,
+        Messages: []chatMessage{
+            {Role: "user", Content: prompt},
+        },
+        Temperature: 0.0,
+        Stream:      false,
+        ChatTemplateKwargs: map[string]interface{}{
+            "enable_thinking": false,
+        },
     }
 
     body, err := json.Marshal(reqPayload)
@@ -408,7 +431,8 @@ func generateSQL(llmURL, model, prompt string) (string, error) {
 	return "", fmt.Errorf("marshal request: %w", err)
     }
 
-    client := &http.Client{Timeout: 420 * time.Second}
+    // Apply the configured timeout so slow CPU runs on larger models do not fail early.
+    client := &http.Client{Timeout: timeout}
     resp, err := client.Post(llmURL, "application/json", bytes.NewReader(body))
     if err != nil {
 	return "", fmt.Errorf("http post to llm: %w", err)
@@ -494,6 +518,7 @@ func main() {
     flag.StringVar(&opts.SchemaJSON, "schema-json", "", "Optional JSON file with table and field descriptions")
     flag.StringVar(&opts.LLMURL, "llm-url", "http://127.0.0.1:8080/v1/chat/completions", "Local llama-server chat completions URL")
     flag.StringVar(&opts.Model, "model", "gemma-4-12b-it", "Model name on llama-server")
+    flag.DurationVar(&opts.LLMTimeout, "llm-timeout", resolveLLMTimeout(), "HTTP timeout for LLM requests (e.g. 420s, 10m)")
     flag.StringVar(&opts.Question, "q", "", "Natural language question")
     flag.IntVar(&opts.Limit, "limit", 50, "Row limit (0 to disable)")
     flag.BoolVar(&opts.PrintPrompt, "print-prompt", false, "Print constructed prompt to stdout")

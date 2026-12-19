@@ -123,6 +123,7 @@ services:
       DB_DRIVER: ${DB_DRIVER:-sqlite}
       LLM_URL: ${LLM_URL:-http://127.0.0.1:8080/v1/chat/completions}
       LLM_MODEL: ${LLM_MODEL:-gemma-4-12b-it}
+      LLM_TIMEOUT_SEC: ${LLM_TIMEOUT_SEC:-420}
       QUESTION: ${QUESTION:-Show each country name, city, department name, manager full name, employee count, and average salary for departments with average salary above 8000}
       SQLITE_DB_PATH: ${SQLITE_DB_PATH:-/data/hr_demo.db}
       POSTGRES_HOST: ${POSTGRES_HOST:-127.0.0.1}

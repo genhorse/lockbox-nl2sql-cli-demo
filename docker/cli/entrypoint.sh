@@ -5,6 +5,8 @@ set -eu
 driver="${DB_DRIVER:-sqlite}"
 llm_url="${LLM_URL:-http://127.0.0.1:8080/v1/chat/completions}"
 llm_model="${LLM_MODEL:-gemma-4-12b-it}"
+llm_timeout_sec="${LLM_TIMEOUT_SEC:-420}"
+llm_timeout="${llm_timeout_sec}s"
 question="${QUESTION:-Show each country name, city, department name, manager full name, employee count, and average salary for departments with average salary above 8000}"
 schema_json="${SCHEMA_JSON:-/app/schema_hints.json}"
 
@@ -17,6 +19,7 @@ case "$driver" in
       -schema-json "$schema_json" \
       -llm-url "$llm_url" \
       -model "$llm_model" \
+      -llm-timeout "$llm_timeout" \
       -q "$question"
     ;;
   postgres)
@@ -30,6 +33,7 @@ case "$driver" in
       -schema-json "$schema_json" \
       -llm-url "$llm_url" \
       -model "$llm_model" \
+      -llm-timeout "$llm_timeout" \
       -q "$question"
     ;;
   mysql)
@@ -43,6 +47,7 @@ case "$driver" in
       -schema-json "$schema_json" \
       -llm-url "$llm_url" \
       -model "$llm_model" \
+      -llm-timeout "$llm_timeout" \
       -q "$question"
     ;;
   oracle)
@@ -56,6 +61,7 @@ case "$driver" in
       -schema-json "$schema_json" \
       -llm-url "$llm_url" \
       -model "$llm_model" \
+      -llm-timeout "$llm_timeout" \
       -q "$question"
     ;;
   *)

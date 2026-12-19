@@ -6,7 +6,8 @@ WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
 
-COPY . .
+COPY hr_sqlite.sql /src
+COPY main.go /src
 RUN CGO_ENABLED=0 GOOS=linux go build -o /out/nl2sql-demo .
 RUN sqlite3 /out/hr_demo.db < /src/hr_sqlite.sql
 
